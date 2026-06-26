@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>图片上传</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f9fafb;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+        h2 {
+            margin-top: 0;
+            color: #1f2937;
+        }
+        #dropArea {
+            border: 2px dashed #d1d5db;
+            border-radius: 10px;
+            padding: 40px 20px;
+            text-align: center;
+            transition: border-color 0.3s;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        #dropArea.dragover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+        #preview {
+            max-width: 100%;
+            max-height: 200px;
+            margin-top: 15px;
+            display: none;
+            border-radius: 6px;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        #message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            display: none;
+        }
+        .success { background: #d1fae5; color: #065f46; display: block; }
+        .error   { background: #fee2e2; color: #991b1b; display: block; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>📷 上传图片</h2>
+    
+    <!-- 拖拽/点击上传区域 -->
+    <div id="dropArea">
+        <p>拖拽图片到这里，或 <u>点击选择文件</u></p>
+        <input type="file" id="fileInput" accept="image/*" hidden>//这个表单自带点击进入选择文件的事件
+        <img id="preview" alt="预览">
+    </div>
+
+    <button id="uploadBtn">上传到服务器</button>
+    <div id="message"></div>
+</div>
+
+<script>
+    const dropArea = document.getElementById('dropArea');//传入图片外层盒子
+    const fileInput = document.getElementById('fileInput');//传入图片
+    const preview = document.getElementById('preview');//预览按钮
+    const uploadBtn = document.getElementById('uploadBtn');//上传到服务器按钮
+    const message = document.getElementById('message');//按钮下的盒子，不懂
+
+    // 1. 点击区域触发文件选择
+    dropArea.addEventListener('click', () => fileInput.click());
+    
+
+    //addEventListener()监听函数：
+    //第一个参数是指监听什么东西，比如说点击，或者是鼠标移入，移出，按住松开之类的事件
+    //这里第二个参数是执行了监听事件后要执行的函数
+    
+    
+    //()=> 箭头函数：
+    //1、没有函数名，若没有参数参数部分为 () ,若一个参数 直接写参数名  a=> ,若多个参数 (a,b)=>
+    //2、函数体一行的话，函数体执行后自动return不用自己写return，所以经常用来当作赋值的函数使用。
+    // 如果函数体多行要加{} 而且{}内要写return
+
+
+
+    // 2. 拖拽事件
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, e => e.preventDefault());
+    });
+    dropArea.addEventListener('dragover', () => dropArea.classList.add('dragover'));
+    dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+    dropArea.addEventListener('drop', e => {
+        dropArea.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+
+    // 3. 文件选择事件
+    fileInput.addEventListener('change', e => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    // 4. 预览图片
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) {
+            showMessage('请选择一张图片', 'error');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = e => {
+            preview.src = e.target.result;
+            preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 5. 上传按钮
+    uploadBtn.addEventListener('click', () => {
+        const file = fileInput.files[0];
+        if (!file) {
+            showMessage('请先选择一张图片', 'error');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);   // 'image' 必须和后端一致
+
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = '上传中...';
+        message.style.display = 'none';
+
+        fetch('/upload', {   // 使用相对路径，不需要跨域
+            method: 'POST',
+            body: formData
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('服务器返回错误状态: ' + response.status);
+            // 上传成功，直接跳转到大图大厅
+            window.location.href = '/gallery';
+        })
+        .catch(err => {
+            showMessage('上传失败: ' + err.message, 'error');
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = '上传到服务器';
+        })
+        // .finally(() => {
+        //     uploadBtn.disabled = false;
+        //     uploadBtn.textContent = '上传到服务器';
+        // });
+    });
+
+
+    //then是串行执行而不是并行，也就是说等上一个then或者fecth执行完才会执行。
+    // then会将上一个执行的结果当作参数然后执行then括号里的命令 ，一般是箭头函数
+
+
+
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+        message.style.display = 'block';
+    }
+</script>
+</body>
+</html>
